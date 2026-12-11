@@ -13,14 +13,14 @@ from app.gpio import gpio
 from app.overlays import imageProcessor
 
 # Global app state data
+load_dotenv()
 num_clients = 0
 stream_idle_timer = None
 stream_idle_timeout = 10.0 # Seconds of inactivity before pausing stream
 
 # Web app setup
-load_dotenv()
 app = Flask(__name__)
-socketio = SocketIO(app, async_mode='gevent', cors_allowed_origins="*") # TODO test without this security setting
+socketio = SocketIO(app, async_mode='gevent')
 
 # Routes
 @app.route('/')

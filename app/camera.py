@@ -14,7 +14,6 @@ CAM_FPS = 30        # Camera capture frames per second
 SHARPNESS = 1.0     # Camera sharpness smoothing
 BITRATE = "4M"      # FFmpeg encoding bitrate
 RTSP_OUTPUT = "rtsp://localhost:8554/laserCam"  # Stream output URL
-MEDIA_MTX_API_URL = "http://localhost:9997/v3/paths/list" # MediaMTX stats endpoint for monitoring active users
 
 
 class _VideoStream:

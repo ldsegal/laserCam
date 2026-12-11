@@ -21,6 +21,8 @@ opencv-python-headless
 #ffmpeg
 #mediamtx - downloaded binary
 numpy   # Used for image processing
+ultralytics-opencv-headless # Realtime object detection and tracking with YOLO models
+ncnn  # For running YOLO models exported to NCNN format (optimized for ARM devices like Raspberry Pi)
 
 # Hardware Control
 RPi.GPIO # GPIO pin control for laser & LEDs
