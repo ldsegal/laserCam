@@ -1,0 +1,6 @@
+.pio
+.cache
+.dummy
+compile_commands.json
+
+*/secrets.h

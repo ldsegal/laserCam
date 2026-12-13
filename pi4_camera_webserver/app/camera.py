@@ -3,7 +3,7 @@ import time
 import threading
 import subprocess
 from picamera2 import Picamera2
-from app.overlays import imageProcessor
+
 from app.gpio import gpio
 
 
@@ -16,11 +16,29 @@ BITRATE = "4M"      # FFmpeg encoding bitrate
 RTSP_OUTPUT = "rtsp://localhost:8554/laserCam"  # Stream output URL
 
 
+def _ffmpeg_command(width=CAM_WIDTH, height=CAM_HEIGHT, fps=CAM_FPS, bitrate=BITRATE) -> list:
+    """
+    Build FFmpeg command for hardware-accelerated H.264 encoding
+    Pipes raw frames to FFmpeg via stdin, outputs RTSP to MediaMTX
+    """
+    return [
+        'ffmpeg',
+        '-f', 'rawvideo',
+        '-pixel_format', 'rgb24',
+        '-video_size', f'{width}x{height}',
+        '-framerate', str(fps),
+        '-i', 'pipe:0',  # stdin
+        '-c:v', 'h264_v4l2m2m',  # Raspberry Pi hardware encoder
+        '-b:v', bitrate,
+        '-f', 'rtsp',
+        RTSP_OUTPUT,
+    ]
+
+
 class _VideoStream:
     """
     Improved camera pipeline:
     - Captures frames with Picamera2
-    - Overlays & frame processing with OpenCV
     - Pipes to FFmpeg with H.264 hardware encoding (Raspberry Pi)
     - Streams RTSP to MediaMTX for WebRTC conversion
     """
@@ -48,25 +66,6 @@ class _VideoStream:
         # Start background camera capture thread
         self._capture_thread = threading.Thread(target=self._capture_loop)
         self._capture_thread.start()
-
-    @staticmethod
-    def _get_ffmpeg_command(width=CAM_WIDTH, height=CAM_HEIGHT, fps=CAM_FPS, bitrate=BITRATE) -> list:
-        """
-        Build FFmpeg command for hardware-accelerated H.264 encoding
-        Pipes raw frames to FFmpeg via stdin, outputs RTSP to MediaMTX
-        """
-        return [
-            'ffmpeg',
-            '-f', 'rawvideo',
-            '-pixel_format', 'rgb24',
-            '-video_size', f'{width}x{height}',
-            '-framerate', str(fps),
-            '-i', 'pipe:0',  # stdin
-            '-c:v', 'h264_v4l2m2m',  # Raspberry Pi hardware encoder
-            '-b:v', bitrate,
-            '-f', 'rtsp',
-            RTSP_OUTPUT,
-        ]
     
     def _start_stream(self) -> None:
         """Start the video stream"""
@@ -79,7 +78,7 @@ class _VideoStream:
         # Start FFmpeg subprocess
         if self._ffmpeg_process is None or self._ffmpeg_process.poll() is not None:
             self._ffmpeg_process = subprocess.Popen(
-                self._get_ffmpeg_command(),
+                _ffmpeg_command(),
                 stdin=subprocess.PIPE,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL
@@ -147,9 +146,6 @@ class _VideoStream:
                     print('ERROR: Failed to read frame from camera')
                     time.sleep(0.1)
                     continue
-                
-                # Draw overlays
-                imageProcessor.draw_overlays(frame)
                 
                 # Send frame to FFmpeg stdin
                 try:

@@ -10,7 +10,7 @@ Remote Control Laser Pointer Webserver for RaspberryPi.
 
 ## 🏗 Architecture
 ### System Goals
-The aim is for the system to feel smooth enough to be able to interact and play with the cats from anywhere, yet stay simple. It should allow for multiple clients to connect simultaneously with video stream latency low enough to control the robotics. Clients can access the web interface from my local network, or externally as a peer connection from zerotier. 
+The aim is for the system to feel smooth enough to be able to interact and play with the cats from anywhere, yet stay simple. It should allow for multiple clients to connect simultaneously with video stream latency low enough to control the robotics. Clients can access the web interface from my local network, or externally as a peer connection from tailscale. 
 
 ### Backend, Video Pipeline, and State Syncronization
 The main application is implemented in Python with a Flask webserver. This allows for very simple code to receive HTTP POST commands from the web interface and control GPIO functions accordingly. 
