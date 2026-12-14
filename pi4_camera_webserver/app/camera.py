@@ -1,4 +1,3 @@
-
 import time
 import threading
 import subprocess
@@ -12,8 +11,9 @@ CAM_WIDTH = 1640    # Camera capture width
 CAM_HEIGHT = 922    # Camera capture height
 CAM_FPS = 30        # Camera capture frames per second
 SHARPNESS = 1.0     # Camera sharpness smoothing
-BITRATE = "4M"      # FFmpeg encoding bitrate
+BITRATE = "8M"       # FFmpeg encoding bitrate
 RTSP_OUTPUT = "rtsp://localhost:8554/laserCam"  # Stream output URL
+CAM_WARMUP_SECONDS = 1.5  # Allow exposure and white balance to settle
 
 
 def _ffmpeg_command(width=CAM_WIDTH, height=CAM_HEIGHT, fps=CAM_FPS, bitrate=BITRATE) -> list:
@@ -24,12 +24,16 @@ def _ffmpeg_command(width=CAM_WIDTH, height=CAM_HEIGHT, fps=CAM_FPS, bitrate=BIT
     return [
         'ffmpeg',
         '-f', 'rawvideo',
-        '-pixel_format', 'rgb24',
+        '-pixel_format', 'bgr24',
         '-video_size', f'{width}x{height}',
         '-framerate', str(fps),
         '-i', 'pipe:0',  # stdin
         '-c:v', 'h264_v4l2m2m',  # Raspberry Pi hardware encoder
+        '-pix_fmt', 'yuv420p',
         '-b:v', bitrate,
+        '-maxrate', bitrate,
+        '-bufsize', '16M',
+        '-g', str(fps),
         '-f', 'rtsp',
         RTSP_OUTPUT,
     ]
@@ -74,6 +78,11 @@ class _VideoStream:
         if not self._cam.started:
             self._cam.start()
             print('Camera started')
+
+            # Discard startup frames while AE/AWB converge.
+            warmup_frames = max(1, int(CAM_FPS * CAM_WARMUP_SECONDS))
+            for _ in range(warmup_frames):
+                self._cam.capture_array()
 
         # Start FFmpeg subprocess
         if self._ffmpeg_process is None or self._ffmpeg_process.poll() is not None:
