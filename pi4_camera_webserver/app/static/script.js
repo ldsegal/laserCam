@@ -76,7 +76,7 @@ function drawCrosshair(canvas, context, configuration) {
     const x = (canvas.width / 2) + configuration.offsetX;
     const y = (canvas.height / 2) + configuration.offsetY;
 
-    context.strokeStyle = "#0066ff";
+    context.strokeStyle = "#ff0000";
     context.lineWidth = 4;
     context.beginPath();
     context.moveTo(x - 20, y);

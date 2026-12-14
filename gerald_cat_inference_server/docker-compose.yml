@@ -1,0 +1,7 @@
+services:
+  cat-detector:
+    build: .
+    container_name: laserCam-cat-detector
+    restart: unless-stopped
+    ports:
+      - "5050:5050"
