@@ -15,6 +15,14 @@ class CatDetectionClient:
         self._thread: threading.Thread | None = None
         self._client = socketio.Client(reconnection=True)
         self._client.on("cat_detections", self._handle_detections)
+        self._desired_active = False
+
+    def set_inference_active(self, active: bool) -> None:
+        """Send a deep-sleep or active signal to the inference server."""
+        active = bool(active)
+        self._desired_active = active
+        if self._client.connected:
+            self._client.emit("set_inference_active", {"active": active})
 
     def _handle_detections(self, payload: dict[str, Any]) -> None:
         if not self._stop_event.is_set():
@@ -24,6 +32,7 @@ class CatDetectionClient:
         while not self._stop_event.is_set():
             try:
                 self._client.connect(self._url, transports=["websocket"])
+                self._client.emit("set_inference_active", {"active": self._desired_active})
                 self._client.wait()
             except socketio.exceptions.ConnectionError:
                 print(f"Cat inference server unavailable: {self._url}")

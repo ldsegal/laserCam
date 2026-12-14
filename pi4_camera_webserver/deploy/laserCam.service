@@ -10,6 +10,7 @@ Group=www-data
 WorkingDirectory=/home/leo/laserCam/pi4_camera_webserver
 Environment=PYTHONUNBUFFERED=1
 Environment="PATH=/home/leo/laserCam/pi4_camera_webserver/.venv/bin:/usr/bin:/bin"
+EnvironmentFile=/home/leo/laserCam/pi4_camera_webserver/.env
 ExecStart=/home/leo/laserCam/pi4_camera_webserver/.venv/bin/gunicorn --worker-class geventwebsocket.gunicorn.workers.GeventWebSocketWorker -w 1 --bind 127.0.0.1:5000 app.main:app
 Restart=on-failure
 RestartSec=5

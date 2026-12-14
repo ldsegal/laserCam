@@ -5,3 +5,5 @@ services:
     restart: unless-stopped
     ports:
       - "5050:5050"
+    env_file:
+      - .env

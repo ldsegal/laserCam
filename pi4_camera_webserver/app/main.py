@@ -18,11 +18,12 @@ app = Flask(__name__)
 socketio = SocketIO(app, async_mode='gevent')
 
 # Connect to the separate inference server and relay detections to browser clients.
-cat_inference_url = os.getenv("CAT_INFERENCE_URL", "http://localhost:5050")
+cat_inference_url = os.getenv("CAT_INFERENCE_URL", "")
 cat_detector = CatDetectionClient(
     cat_inference_url,
     lambda payload: socketio.emit("cat_detections", payload)
 )
+state.set_inference_activity_callback(cat_detector.set_inference_active)
 cat_detector.start()
 
 # Routes
