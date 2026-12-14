@@ -19,6 +19,8 @@ PAN_CENTER = 90   # Horizontal center
 PAN_MAX = 180     # Right
 SERVO_IDLE_TIME = 1.0 # Seconds without movement before turning off PWM signal to servo (to prevent buzzing/jittering)
 SERVO_UPDATE_DELAY = 0.02 # 50hz (20ms)
+PAN_VELOCITY_SCALE = 2.0
+TILT_VELOCITY_SCALE = 2.0
 
 
 class _Servo():
@@ -133,11 +135,14 @@ class _GPIO():
 
     def set_pan_tilt_velocity(self, pan_vel: float = 0, tilt_vel: float = 0) -> None:
         """Set PAN/TILT servo movement by velocity"""
+        scaled_tilt_vel = float(tilt_vel) * TILT_VELOCITY_SCALE
+        scaled_pan_vel = float(pan_vel) * PAN_VELOCITY_SCALE
+
         with self._lock:
-            self._servos[TILT_IDX].velocity = tilt_vel
-            self._servos[PAN_IDX].velocity = pan_vel
+            self._servos[TILT_IDX].velocity = scaled_tilt_vel
+            self._servos[PAN_IDX].velocity = scaled_pan_vel
             if self._servo_move_thread is None or not self._servo_move_thread.is_alive():
-                if tilt_vel != 0 or pan_vel != 0:
+                if scaled_tilt_vel != 0 or scaled_pan_vel != 0:
                     self._servo_move_thread = threading.Thread(target=self._servo_update_loop)
                     self._servo_move_thread.start()
 
