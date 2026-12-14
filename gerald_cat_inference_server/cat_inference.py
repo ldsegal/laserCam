@@ -9,6 +9,10 @@ from ultralytics import YOLO
 CAT_CLASS_ID = 15 # COCO class ID for 'cat'
 DEFAULT_IMG_SIZE = 480 # Default image size for YOLO inference
 DEFAULT_CONF_THRESHOLD = 0.30 # Default confidence threshold for YOLO inference
+DEFAULT_ADJUSTMENT_INTERVAL = 30 # Recalculate brightness and contrast every N frames
+DEFAULT_TARGET_BRIGHTNESS = 128.0 # Desired average grayscale brightness
+DEFAULT_BRIGHTNESS_LIMIT = 35.0 # Maximum additive brightness adjustment
+DEFAULT_CONTRAST_LIMIT = 0.15 # Maximum contrast adjustment in either direction
 
 
 class CatInference:
@@ -17,12 +21,20 @@ class CatInference:
     def __init__(self, rtsp_url: str, model_dir: str,
         img_size: int = DEFAULT_IMG_SIZE,
         conf_threshold: float = DEFAULT_CONF_THRESHOLD,
-        stats_interval: float = 10.0
+        stats_interval: float = 10.0,
+        adjustment_interval: int = DEFAULT_ADJUSTMENT_INTERVAL,
+        target_brightness: float = DEFAULT_TARGET_BRIGHTNESS,
+        brightness_limit: float = DEFAULT_BRIGHTNESS_LIMIT,
+        contrast_limit: float = DEFAULT_CONTRAST_LIMIT,
     ) -> None:
         self.rtsp_url = rtsp_url
         self.img_size = img_size
         self.conf_threshold = conf_threshold
         self.stats_interval = stats_interval
+        self.adjustment_interval = max(1, int(adjustment_interval))
+        self.target_brightness = float(target_brightness)
+        self.brightness_limit = max(0.0, float(brightness_limit))
+        self.contrast_limit = min(0.5, max(0.0, float(contrast_limit)))
 
         self._model = YOLO(model_dir, task="detect")  # Load the YOLO model
         self._frame_lock = threading.Lock()
@@ -32,6 +44,12 @@ class CatInference:
         self._active = False
         self._capture_thread: threading.Thread | None = None
         self._infer_thread: threading.Thread | None = None
+
+        self._brightness_samples = 0
+        self._brightness_total = 0.0
+        self._brightness_offset = 0.0
+        self._contrast_alpha = 1.0
+        self._last_average_brightness = self.target_brightness
 
     def start(self) -> None:
         """Start capture and inference threads in active mode"""
@@ -43,6 +61,7 @@ class CatInference:
             self._active = True
             self._stop_event.clear()
 
+        self.reset_auto_adjustment()
         self._capture_thread = threading.Thread(target=self._capture_loop, daemon=True)
         self._infer_thread = threading.Thread(target=self._inference_loop, daemon=True)
         self._capture_thread.start()
@@ -62,6 +81,8 @@ class CatInference:
         with self._frame_lock:
             self._latest_frame = None
 
+        self.reset_auto_adjustment()
+
     def set_active(self, active: bool) -> None:
         """Set inference activity from the Pi webserver."""
         active = bool(active)
@@ -74,6 +95,53 @@ class CatInference:
         elif not active and already_active:
             print("Gerald inference idle: deep sleep")
             self.stop()
+
+    def reset_auto_adjustment(self) -> None:
+        """Return adaptive brightness and contrast to their neutral values."""
+        self._brightness_samples = 0
+        self._brightness_total = 0.0
+        self._brightness_offset = 0.0
+        self._contrast_alpha = 1.0
+        self._last_average_brightness = self.target_brightness
+
+    def _adjust_frame_for_inference(self, frame: ndarray) -> ndarray:
+        """Smooth brightness and contrast toward a configurable target every N frames."""
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        frame_brightness = float(cv2.mean(gray)[0])
+        self._brightness_total += frame_brightness
+        self._brightness_samples += 1
+
+        if self._brightness_samples >= self.adjustment_interval:
+            average_brightness = self._brightness_total / self._brightness_samples
+            self._last_average_brightness = average_brightness
+
+            raw_offset = average_brightness - self.target_brightness
+            desired_offset = max(-self.brightness_limit,
+                                 min(self.brightness_limit, -raw_offset))
+            self._brightness_offset = (0.5 * self._brightness_offset) + (0.5 * desired_offset)
+
+            normalized_error = max(-1.0, min(1.0,
+                                  (self.target_brightness - average_brightness) / 128.0))
+            desired_alpha = 1.0 + (normalized_error * self.contrast_limit)
+            self._contrast_alpha = (0.5 * self._contrast_alpha) + (0.5 * desired_alpha)
+
+            print(
+                f"Gerald exposure: avg={average_brightness:.1f}, "
+                f"brightness={self._brightness_offset:+.1f}, "
+                f"contrast={self._contrast_alpha:.3f}"
+            )
+
+            self._brightness_samples = 0
+            self._brightness_total = 0.0
+
+        if abs(self._brightness_offset) < 0.1 and abs(self._contrast_alpha - 1.0) < 0.001:
+            return frame
+
+        return cv2.convertScaleAbs(
+            frame,
+            alpha=self._contrast_alpha,
+            beta=float(self._brightness_offset),
+        )
 
     def _capture_loop(self) -> None:
         """Read RTSP frames continuously, retaining only the latest frame"""
@@ -139,6 +207,7 @@ class CatInference:
                 continue
 
             inference_started = time.perf_counter()
+            frame = self._adjust_frame_for_inference(frame)
             detections = self.detect_frame(frame)
             durations.append(time.perf_counter() - inference_started)
 
@@ -160,7 +229,10 @@ class CatInference:
                         f"Gerald inference stats ({elapsed:.1f}s): "
                         f"frames={len(sorted_durations)}, avg={avg_ms:.1f}ms, "
                         f"p95={p95_ms:.1f}ms, min={min_ms:.1f}ms, "
-                        f"max={max_ms:.1f}ms, fps={infer_fps:.2f}"
+                        f"max={max_ms:.1f}ms, fps={infer_fps:.2f}, "
+                        f"brightness={self._last_average_brightness:.1f}, "
+                        f"offset={self._brightness_offset:+.1f}, "
+                        f"contrast={self._contrast_alpha:.3f}"
                     )
                 else:
                     print(f"Gerald inference stats ({elapsed:.1f}s): frames=0")

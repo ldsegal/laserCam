@@ -24,7 +24,7 @@ def _ffmpeg_command(width=CAM_WIDTH, height=CAM_HEIGHT, fps=CAM_FPS, bitrate=BIT
     return [
         'ffmpeg',
         '-f', 'rawvideo',
-        '-pixel_format', 'bgr24',
+        '-pixel_format', 'rgb24',
         '-video_size', f'{width}x{height}',
         '-framerate', str(fps),
         '-i', 'pipe:0',  # stdin
