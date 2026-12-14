@@ -1,4 +1,3 @@
-
 # *** Create venv with system packages linked! ***
 # python3 -m venv .venv --system-site-packages --prompt laserCam
 # source .venv/bin/activate
@@ -27,3 +26,4 @@ numpy   # Used for image processing
 # Hardware Control
 RPi.GPIO # GPIO pin control for laser & LEDs
 adafruit-circuitpython-servokit # PCA9685 servo driver for pan & tilting
+python-socketio[client]  # Remote cat inference Socket.IO client

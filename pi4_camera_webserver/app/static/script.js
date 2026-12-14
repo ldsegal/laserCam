@@ -9,9 +9,15 @@ const status = document.getElementById("status");
 const overlayCanvas = document.getElementById("overlay");
 const overlayContext = overlayCanvas.getContext("2d");
 const overlays = new Map();
+let catDetections = [];
 
 // Socket.IO handles joystick commands sent to the Raspberry Pi.
 const socket = io({ path: "/socket.io/" });
+
+socket.on("cat_detections", (payload) => {
+    catDetections = Array.isArray(payload?.detections) ? payload.detections : [];
+    drawOverlays();
+});
 
 // Dynamic joystick size is based on the smaller window dimension.
 const dynamicSize = Math.min(window.innerWidth, window.innerHeight) * 0.40;
@@ -104,6 +110,9 @@ async function syncOverlayState() {
             offsetX: currentState.crosshair_offset_x,
             offsetY: currentState.crosshair_offset_y
         });
+
+        document.getElementById("cat_detection_overlay").checked = currentState.cat_detection_overlay;
+        setOverlayEnabled("cat_detection_overlay", currentState.cat_detection_overlay);
     } catch (error) {
         console.error("Error loading overlay state:", error);
     }
@@ -200,6 +209,9 @@ setupToggle("laser", "/set_laser");
 setupToggle("crosshair", "/set_crosshair", (isChecked) => {
     setOverlayEnabled("crosshair", isChecked);
 });
+setupToggle("cat_detection_overlay", "/set_cat_detection_overlay", (isChecked) => {
+    setOverlayEnabled("cat_detection_overlay", isChecked);
+});
 
 /*
  * Creates the virtual joystick.
@@ -246,3 +258,24 @@ window.addEventListener("orientationchange", () => {
         document.exitFullscreen();
     }
 });
+
+function drawCatBoxes(canvas, context) {
+    context.strokeStyle = "#00ff66";
+    context.fillStyle = "#00ff66";
+    context.lineWidth = 4;
+    context.font = "24px sans-serif";
+
+    for (const detection of catDetections) {
+        const x1 = Math.max(0, Math.min(canvas.width, detection.x1 * canvas.width));
+        const y1 = Math.max(0, Math.min(canvas.height, detection.y1 * canvas.height));
+        const x2 = Math.max(0, Math.min(canvas.width, detection.x2 * canvas.width));
+        const y2 = Math.max(0, Math.min(canvas.height, detection.y2 * canvas.height));
+
+        context.strokeRect(x1, y1, x2 - x1, y2 - y1);
+
+        const label = `cat ${Math.round((detection.conf || 0) * 100)}%`;
+        context.fillText(label, x1 + 4, Math.max(24, y1 - 6));
+    }
+}
+
+registerOverlay("cat_detection_overlay", drawCatBoxes);

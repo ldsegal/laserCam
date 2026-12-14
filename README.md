@@ -54,3 +54,6 @@ Bootstrap5 will be used for a responsive layout on both desktop and mobile. Nipp
 - Redis
 - MediaMTX
 - Bootstrap5, NippleJS
+
+## Cat Detection
+Set `CAT_INFERENCE_URL` in the Pi webserver environment (for example, `http://192.168.1.50:5050`) to point at the separate inference server. The Pi relays `cat_detections` events to the browser, where the **Cat Boxes** toggle enables the normalized bounding-box canvas overlay.

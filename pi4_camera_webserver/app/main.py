@@ -2,17 +2,28 @@ from gevent import monkey
 monkey.patch_all()  # Patch standard library for gevent compatibility (for WebSockets)
 
 import atexit
+import os
+
 from flask import Flask, render_template, request
 from flask_socketio import SocketIO
 
 from app.state import state
 from app.camera import stream
+from app.cat_detection import CatDetectionClient
 from app.gpio import gpio
 
 
 # Web app setup
 app = Flask(__name__)
 socketio = SocketIO(app, async_mode='gevent')
+
+# Connect to the separate inference server and relay detections to browser clients.
+cat_inference_url = os.getenv("CAT_INFERENCE_URL", "http://localhost:5050")
+cat_detector = CatDetectionClient(
+    cat_inference_url,
+    lambda payload: socketio.emit("cat_detections", payload)
+)
+cat_detector.start()
 
 # Routes
 @app.route('/')
@@ -43,6 +54,11 @@ def set_crosshair():
     state.set_crosshair_overlay(request.json.get('state'))
     return '', 204
 
+@app.route('/set_cat_detection_overlay', methods=['POST'])
+def set_cat_detection_overlay():
+    state.set_cat_detection_overlay(request.json.get('state'))
+    return '', 204
+
 @socketio.on('joystick_move')
 def handle_joystick_move(data):
     """
@@ -63,6 +79,7 @@ def handle_disconnect():
 @atexit.register
 def global_shutdown():
     """Shutdown handler to clean up resources on exit"""
+    cat_detector.stop()
     stream.close()
     gpio.close()
 
