@@ -1,8 +1,9 @@
+
 from gevent import monkey
 monkey.patch_all()  # Patch standard library for gevent compatibility (for WebSockets)
 
-import atexit
 import os
+import atexit
 
 from flask import Flask, render_template, request
 from flask_socketio import SocketIO
@@ -12,15 +13,17 @@ from app.camera import stream
 from app.cat_detection import CatDetectionClient
 from app.gpio import gpio
 
+# Load environment variables
+SOCKETIO_ALLOWED_ORIGINS = [origin.strip() for origin in os.getenv("ALLOWED_ORIGINS", "").split(",") if origin.strip()]
+CAT_INFERENCE_URL = os.getenv("CAT_INFERENCE_URL", "")
+PASSWORD = os.getenv("PASSWORD", "")
 
 # Web app setup
 app = Flask(__name__)
-socketio = SocketIO(app, async_mode='gevent')
+socketio = SocketIO(app, async_mode='gevent', cors_allowed_origins=SOCKETIO_ALLOWED_ORIGINS or "*")
 
 # Connect to the separate inference server and relay detections to browser clients.
-cat_inference_url = os.getenv("CAT_INFERENCE_URL", "")
-cat_detector = CatDetectionClient(
-    cat_inference_url,
+cat_detector = CatDetectionClient(CAT_INFERENCE_URL,
     lambda payload: socketio.emit("cat_detections", payload)
 )
 state.set_inference_activity_callback(cat_detector.set_inference_active)
@@ -40,7 +43,7 @@ def handle_connect():
 @ app.route('/check_password', methods=['POST'])
 def check_password():
     """Simple password check for login"""
-    if request.json.get('password') == state.get_app_password():
+    if request.json.get('password') == PASSWORD:
         state.add_client()
         return {'success': True}, 200
     return {'success': False}, 401

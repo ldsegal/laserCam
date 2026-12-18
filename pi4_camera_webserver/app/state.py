@@ -1,4 +1,3 @@
-import os
 import threading
 from collections.abc import Callable
 
@@ -22,10 +21,6 @@ class _State():
         self._cat_detection: bool = False
         self._cat_detection_overlay: bool = False
         self._inference_activity_callback: Callable[[bool], None] | None = None
-
-    def get_app_password(self) -> str:
-        """Get app password from .env file"""
-        return os.getenv("PASSWORD", "")
 
     def set_crosshair_overlay(self, enable: bool) -> None:
         """Enable or disable crosshair overlay"""
