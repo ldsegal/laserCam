@@ -7,8 +7,8 @@ from numpy import ndarray
 from ultralytics import YOLO
 
 CAT_CLASS_ID = 15 # COCO class ID for 'cat'
-DEFAULT_IMG_SIZE = 480 # Default image size for YOLO inference
-DEFAULT_CONF_THRESHOLD = 0.30 # Default confidence threshold for YOLO inference
+DEFAULT_IMG_SIZE = 640 # Default image size for YOLO inference
+DEFAULT_CONF_THRESHOLD = 0.35 # Default confidence threshold for YOLO inference
 
 
 class CatInference:
