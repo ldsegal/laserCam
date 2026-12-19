@@ -29,6 +29,9 @@ hlsMuxerCloseAfter: 10s
 webrtc: true
 webrtcAddress: :8889
 webrtcLocalUDPAddress: :8189
+webrtcAdditionalHosts:
+  - 100.78.101.37
+  - lasercam.hedgehog-egret.ts.net
 
 # Stream Path
 paths:
